@@ -97,3 +97,47 @@ class WebTools(unittest.TestCase):
     def test_split_free_count(self) -> None:
         r = webapi.run_split(self.root, "a.mp4", [0.3, 0.7])
         self.assertEqual(r["out"], ["clips/a_1.mp4", "clips/a_2.mp4", "clips/a_3.mp4"])
+
+    def test_cancel_jobs_idle(self) -> None:
+        self.assertEqual(webapi.cancel_jobs(), {"cancelled": 0})
+
+    @unittest.skipUnless(HAVE, "ffmpeg absent")
+    def test_cancel_epoch_refuses_next(self) -> None:
+        from mt_agent import ffx
+        ep = ffx.epoch()
+        ffx.cancel_all()
+        with ffx.cancellable(ep):
+            with self.assertRaises(MediaError):
+                ffx.run_ffmpeg(["-version"])
+        ffx.run_ffmpeg(["-version"])
+
+    @unittest.skipUnless(HAVE, "ffmpeg absent")
+    def test_cancel_kills_running_ffmpeg(self) -> None:
+        import threading
+        import time
+        from mt_agent import ffx
+        out = self.root / "output" / "long.mp4"
+        out.parent.mkdir(parents=True)
+        res: list = []
+
+        def work() -> None:
+            try:
+                with ffx.cancellable():
+                    ffx.run_ffmpeg(["-f", "lavfi", "-i", "testsrc=size=1280x720:rate=30:duration=600",
+                                    "-c:v", "libx264", "-preset", "veryslow"], out)
+                res.append("fini")
+            except MediaError as e:
+                res.append(str(e))
+
+        t = threading.Thread(target=work)
+        t.start()
+        for _ in range(100):
+            if ffx._PROCS:
+                break
+            time.sleep(0.1)
+        self.assertEqual(ffx.cancel_all(), 1)
+        t.join(15)
+        self.assertFalse(t.is_alive())
+        self.assertEqual(res, ["annulé"])
+        self.assertFalse(out.exists())
+        self.assertEqual(list(out.parent.glob("*.part")), [])

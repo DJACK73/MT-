@@ -14,7 +14,7 @@ from .compose import letter
 from .fit import window_flag
 from .models import Options, Plan
 from .paths import ensure_outside_inbox
-from .ffx import duration as media_duration
+from .ffx import MediaError, cancel_all, cancellable, epoch, duration as media_duration
 from .compose import compose_plan
 from .selection import select_scenes
 from .thumbs import make_thumbnails
@@ -123,7 +123,8 @@ def run_tool(root: Path, name: str, tool: str) -> dict:
     fn, tail = _TOOLS[tool]
     out = ensure_outside_inbox(root / "output" / tool / (src.stem + tail), root)
     out.parent.mkdir(parents=True, exist_ok=True)
-    fn(src, out)
+    with cancellable():
+        fn(src, out)
     return {"out": f"{tool}/{out.name}", "tool": tool}
 
 
@@ -151,14 +152,19 @@ def run_split(root: Path, name: str, points: list[float]) -> dict:
     outs[0].parent.mkdir(parents=True, exist_ok=True)
     done = []
     try:
-        for o, a, b in zip(outs, cuts, cuts[1:]):
-            avtools.split_clip(src, o, a, b - a)
-            done.append(o)
+        with cancellable():
+            for o, a, b in zip(outs, cuts, cuts[1:]):
+                avtools.split_clip(src, o, a, b - a)
+                done.append(o)
     except Exception:
         for o in done:
             o.unlink(missing_ok=True)
         raise
     return {"out": [f"clips/{o.name}" for o in outs], "tool": "split"}
+
+
+def cancel_jobs() -> dict:
+    return {"cancelled": cancel_all()}
 
 
 def run_stack(root: Path, names: list[str], mode: str, fit: str = "ajuster") -> dict:
@@ -180,7 +186,8 @@ def run_stack(root: Path, names: list[str], mode: str, fit: str = "ajuster") -> 
     base = "__".join(s.stem[:40] for s in srcs)
     out = ensure_outside_inbox(root / "output" / "collage" / f"{base}-{mode}{tag}.mp4", root)
     out.parent.mkdir(parents=True, exist_ok=True)
-    stack_videos(srcs, out, mode, fit)
+    with cancellable():
+        stack_videos(srcs, out, mode, fit)
     return {"out": f"collage/{out.name}", "tool": "stack"}
 
 
@@ -267,6 +274,8 @@ def start_cut(root: Path, names, mode, threshold, min_s, max_s, framing, spans) 
         _CJOB.clear()
         _CJOB.update(state="running", done=0, total=len(names), current=names[0])
 
+    ep0 = epoch()
+
     def work() -> None:
         res: list = []
         errs: list = []
@@ -275,12 +284,15 @@ def start_cut(root: Path, names, mode, threshold, min_s, max_s, framing, spans) 
             with _LOCK:
                 _CJOB.update(done=k, current=n)
             try:
-                r = (run_cut(root, n, threshold, min_s, max_s, framing) if mode == "auto"
-                     else _cut_other(root, n, mode, spans))
+                with cancellable(ep0):
+                    r = (run_cut(root, n, threshold, min_s, max_s, framing) if mode == "auto"
+                         else _cut_other(root, n, mode, spans))
                 res.append({"video": n, **r})
                 last = r["name"]
             except Exception as e:
                 errs.append(f"{n}: {e}")
+                if "annulé" in str(e):
+                    break
         with _LOCK:
             _CJOB.clear()
             _CJOB.update(state="done", done=len(names), total=len(names), results=res, errors=errs, last=last)
@@ -425,11 +437,12 @@ def start_export(root: Path, name: str, kind: str, ratio: str, speed: float,
 
     def work() -> None:
         try:
-            if kind == "video":
-                mp4, _ = export_plan(plan, root, root / "output" / "assemble", crf=crf, look=look)
-                outs = [mp4]
-            else:
-                outs = export_clips(plan, root, root / "output", crf=crf, look=look)
+            with cancellable():
+                if kind == "video":
+                    mp4, _ = export_plan(plan, root, root / "output" / "assemble", crf=crf, look=look)
+                    outs = [mp4]
+                else:
+                    outs = export_clips(plan, root, root / "output", crf=crf, look=look)
             res = {"state": "done", "files": [_rel(p, root) for p in outs]}
         except Exception as e:
             res = {"state": "error", "error": str(e)}

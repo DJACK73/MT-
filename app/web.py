@@ -165,6 +165,10 @@ async def job(request: Request) -> Response:
     return _Json(webapi.get_job())
 
 
+async def cancel(request: Request) -> Response:
+    return _Json(webapi.cancel_jobs())
+
+
 async def cutjob(request: Request) -> Response:
     if request.method == "GET":
         return _Json(webapi.get_cutjob())
@@ -251,6 +255,7 @@ app = Starlette(routes=[
     Route("/api/cut", cut, methods=["POST"]),
     Route("/api/export", export, methods=["POST"]),
     Route("/api/job", job),
+    Route("/api/cancel", cancel, methods=["POST"]),
     Route("/api/cutjob", cutjob, methods=["GET", "POST"]),
     Route("/api/compose", compose, methods=["POST"]),
     Route("/api/clean/{level:int}", clean, methods=["GET", "POST"]),

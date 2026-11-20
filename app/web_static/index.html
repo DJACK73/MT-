@@ -92,7 +92,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <label>Max (s)<input id="cutmax" type="number" value="5" style="width:80px"></label>
 <label>Cadrage<select id="cutfit"><option value="blur_pad">Bandes floues</option><option value="crop_center">Recadré au centre</option></select></label></div></div>
 <div class="box" id="cutman" hidden><h2>Plages</h2><textarea id="cutspans" rows="5" style="width:100%" placeholder="12.5-16&#10;1:02-1:08.5&#10;40-fin"></textarea><p class="sub">Une plage par ligne : début-fin (secondes ou m:ss). L’ordre saisi est conservé.</p></div>
-<button class="btn main" id="cut">Découper la sélection</button><p class="msg" id="cutmsg"></p></section>
+<button class="btn main" id="cut">Découper la sélection</button><button class="btn" id="cutx" hidden>Annuler</button><p class="msg" id="cutmsg"></p></section>
 
 <section id="outils"><h1>Outils</h1><p class="sub">Vidéos de inbox/. Les fichiers créés vont dans output/, sans jamais écraser.</p>
 <div class="box" id="tl"></div>
@@ -213,10 +213,11 @@ $('cut').onclick=async()=>{const k=[...picked].map(i=>V[i].n);if(!k.length){$('c
  try{await api('/api/cutjob',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:k,mode:m,threshold:+$('cutth').value,min:+$('cutmin').value,max:mx===''?null:+mx,framing:$('cutfit').value,spans:$('cutspans').value})})}
  catch(e){$('cutmsg').textContent=e.message;return}
  $('cut').disabled=true;$('cutmsg').textContent='Découpe en cours…';pollCut()};
+$('cutx').onclick=async()=>{try{await api('/api/cancel',{method:'POST'});$('cutmsg').textContent='Annulation…'}catch(e){$('cutmsg').textContent=e.message}};
 async function pollCut(){clearTimeout(cutT);let j;
  try{j=await api('/api/cutjob')}catch(e){$('cutmsg').textContent=e.message;$('cut').disabled=false;return}
- if(j.state==='running'){$('cutmsg').textContent='Découpe '+(j.done+1)+'/'+j.total+' : '+j.current+'…';cutT=setTimeout(pollCut,1500);return}
- $('cut').disabled=false;
+ if(j.state==='running'){$('cutmsg').textContent='Découpe '+(j.done+1)+'/'+j.total+' : '+j.current+'…';$('cutx').hidden=false;cutT=setTimeout(pollCut,1500);return}
+ $('cut').disabled=false;$('cutx').hidden=true;
  if(j.state==='done'){const re=j.results.filter(r=>r.reused).length,ok=j.results.length-re;
   $('cutmsg').textContent=ok+' plan(s) créé(s), '+re+' rouvert(s)'+(j.errors.length?' · erreurs : '+j.errors.join(' ; '):'')+'.';picked.clear();
   await loadVideos();if(j.last&&typeof loadPlans==='function'){try{await loadPlans(j.last)}catch(e){}}}}
@@ -232,11 +233,13 @@ function updEx(){const ok=!!P&&!!P.approved&&same(order,saved)&&order.length>0&&
  $('ex1').disabled=!ok;$('ex2').disabled=!ok;
  if(!exBusy&&!ok)$('exmsg').textContent=P?'Approuve d’abord la sélection en ③.':'Aucun plan : coupe une vidéo en ①.'}
 const _d=drawS;drawS=function(){_d();updEx()};
+const exx=document.createElement('button');exx.className='btn';exx.id='exx';exx.textContent='Annuler';exx.hidden=true;$('exmsg').after(exx);
+exx.onclick=async()=>{try{await api('/api/cancel',{method:'POST'});$('exmsg').textContent='Annulation…'}catch(e){$('exmsg').textContent=e.message}};
 async function pollJob(){try{const j=await api('/api/job');
- if(j.state==='running'){exBusy=true;$('exmsg').textContent='Export en cours… (plusieurs minutes, ne ferme pas la page)';clearTimeout(exT);exT=setTimeout(pollJob,2000);updEx();return}
- exBusy=false;
+ if(j.state==='running'){exBusy=true;$('exx').hidden=false;$('exmsg').textContent='Export en cours… (plusieurs minutes, ne ferme pas la page)';clearTimeout(exT);exT=setTimeout(pollJob,2000);updEx();return}
+ exBusy=false;$('exx').hidden=true;
  if(j.state==='done')$('exmsg').textContent='Terminé : '+j.files.join(', ');
- else if(j.state==='error')$('exmsg').textContent='Erreur : '+j.error;
+ else if(j.state==='error')$('exmsg').textContent=String(j.error).includes('annulé')?'Export annulé.':'Erreur : '+j.error;
  updEx()}catch(e){exBusy=false;$('exmsg').textContent=e.message}}
 async function startEx(kind){try{await api('/api/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:cur,kind:kind,ratio:fm,speed:+$('exspeed').value,quality:$('exq').value,audio:$('exaudio').value,mirror:[...mir].filter(n=>order.includes(n)).sort((a,b)=>a-b),opts:exOpts(kind)})});exBusy=true;updEx();pollJob()}catch(e){$('exmsg').textContent=e.message}}
 const _lp=loadPlan;loadPlan=async function(n){const p=plans.find(x=>x.name==n)||{};const k=(p.sources||[]).join()+'|'+p.total;if(k!==mirK){mir.clear();mirK=k;try{JSON.parse(localStorage.getItem('mt-mir:'+k)||'[]').forEach(x=>{if(Number.isInteger(x))mir.add(x)})}catch(e){}}return _lp(n)};
@@ -341,18 +344,19 @@ async function loadInbox(){try{const v=await api('/api/inbox');
   if(t<0.05||t>d-0.05||sp.some(x=>Math.abs(x-t)<0.05)){$('tmsg').textContent='Repère invalide ici (début, fin ou déjà posé).';return}
   $('tmsg').textContent='';sp.push(t);sp.sort((a,b)=>a-b);spshow()};
  $('spc').onclick=()=>{sp=[];spshow()};
- $('spg').onclick=async()=>{const k=$('spg');k.disabled=true;$('tmsg').textContent='Coupe en cours… (ré-encodage, plusieurs minutes si longue)';
+ $('spg').onclick=async()=>{const k=$('spg');k.disabled=true;$('tox').hidden=false;$('tmsg').textContent='Coupe en cours… (ré-encodage, plusieurs minutes si longue)';
   try{const r=await api('/api/split',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:v[+$('spv').value],points:sp})});$('tmsg').textContent='Créé : output/'+r.out.join(', output/');sp=[]}
-  catch(x){$('tmsg').textContent=x.message}finally{spshow()}};
+  catch(x){$('tmsg').textContent=x.message}finally{$('tox').hidden=true;spshow()}};
  spload();
+ if(!$('tox')){const t=document.createElement('button');t.className='btn';t.id='tox';t.textContent='Annuler';t.hidden=true;$('tmsg').after(t);t.onclick=async()=>{try{await api('/api/cancel',{method:'POST'})}catch(e){$('tmsg').textContent=e.message}}}
  $('stk').onclick=async()=>{if(v.length<2){$('tmsg').textContent='Il faut au moins deux vidéos dans inbox/.';return}
-  const k=$('stk');k.disabled=true;$('tmsg').textContent='Collage en cours… (plusieurs minutes pour une longue vidéo)';
+  const k=$('stk');k.disabled=true;$('tox').hidden=false;$('tmsg').textContent='Collage en cours… (plusieurs minutes pour une longue vidéo)';
   try{const r=await api('/api/stack',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({videos:['sa','sb','sc','sd'].map(k=>$(k).value).filter(x=>x!=='').map(x=>v[+x]),mode:$('sm').value,fit:$('sf').value})});$('tmsg').textContent='Créé : output/'+r.out}
-  catch(x){$('tmsg').textContent=x.message}finally{k.disabled=false}};
+  catch(x){$('tmsg').textContent=x.message}finally{k.disabled=false;$('tox').hidden=true}};
  $('tl').onclick=async e=>{const b=e.target.closest('button[data-t]');if(!b)return;
-  const bs=$('tl').querySelectorAll('button');bs.forEach(x=>x.disabled=true);$('tmsg').textContent='En cours…';
+  const bs=$('tl').querySelectorAll('button');bs.forEach(x=>x.disabled=true);$('tox').hidden=false;$('tmsg').textContent='En cours…';
   try{const r=await api('/api/tool',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:v[+b.dataset.i],tool:b.dataset.t})});$('tmsg').textContent='Créé : output/'+r.out}
-  catch(x){$('tmsg').textContent=x.message}finally{bs.forEach(x=>x.disabled=false)}}}
+  catch(x){$('tmsg').textContent=x.message}finally{bs.forEach(x=>x.disabled=false);$('tox').hidden=true}}}
  catch(e){$('tl').innerHTML='<p class="sub" style="margin:0">Erreur : '+esc(e.message)+'</p>'}}
 loadInbox();
 addEventListener('hashchange',route);route();drawV();
