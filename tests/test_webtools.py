@@ -63,3 +63,32 @@ class WebTools(unittest.TestCase):
         r = webapi.run_stack(self.root, ["a.mp4", "a.mp4"], "cote")
         self.assertEqual(r["out"], "collage/a__a-cote.mp4")
         self.assertTrue((self.root / "output" / "collage" / "a__a-cote.mp4").is_file())
+
+    def test_video_path(self) -> None:
+        self.assertEqual(webapi.video_path(self.root, "a.mp4").name, "a.mp4")
+        for n in ("../a.mp4", "notes.txt", "absent.mp4", ""):
+            with self.assertRaises(ValueError):
+                webapi.video_path(self.root, n)
+
+    def test_split_bad(self) -> None:
+        for n, pts in (("../a.mp4", [0.5]), ("a.mp4", []), ("a.mp4", [0.3, 0.6])):
+            with self.assertRaises(ValueError):
+                webapi.run_split(self.root, n, pts)
+
+    @unittest.skipUnless(HAVE, "ffmpeg absent")
+    def test_split_two(self) -> None:
+        r = webapi.run_split(self.root, "a.mp4", [0.5])
+        self.assertEqual(r["out"], ["clips/a_1.mp4", "clips/a_2.mp4"])
+        for n in r["out"]:
+            self.assertTrue((self.root / "output" / n).is_file())
+        with self.assertRaises(ValueError):
+            webapi.run_split(self.root, "a.mp4", [0.5])
+        for pts in ([0.0], [5.0], [float("nan")]):
+            with self.assertRaises(ValueError):
+                webapi.run_split(self.root, "a.mp4", pts)
+
+    @unittest.skipUnless(HAVE, "ffmpeg absent")
+    def test_split_four(self) -> None:
+        r = webapi.run_split(self.root, "a.mp4", [0.25, 0.5, 0.75])
+        self.assertEqual(len(r["out"]), 4)
+        self.assertTrue((self.root / "output" / "clips" / "a_4.mp4").is_file())

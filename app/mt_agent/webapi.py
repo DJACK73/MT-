@@ -14,6 +14,7 @@ from .compose import letter
 from .fit import window_flag
 from .models import Options, Plan
 from .paths import ensure_outside_inbox
+from .ffx import duration as media_duration
 from .compose import compose_plan
 from .selection import select_scenes
 from .thumbs import make_thumbnails
@@ -124,6 +125,40 @@ def run_tool(root: Path, name: str, tool: str) -> dict:
     out.parent.mkdir(parents=True, exist_ok=True)
     fn(src, out)
     return {"out": f"{tool}/{out.name}", "tool": tool}
+
+
+def video_path(root: Path, name: str) -> Path:
+    src = _vdir(root) / name
+    if Path(name).name != name or src.suffix.lower() not in _VIDEO_EXT or not src.is_file():
+        raise ValueError(f"vidéo invalide: {name}")
+    return src
+
+
+def run_split(root: Path, name: str, points: list[float]) -> dict:
+    src = video_path(root, name)
+    if len(points) not in (1, 3):
+        raise ValueError("1 repère (2 parties) ou 3 repères (4 parties) attendus")
+    total = media_duration(str(src))
+    if total <= 0 or not all(0 < p < total for p in points):
+        raise ValueError("repères hors de la vidéo")
+    cuts = [0.0, *points, total]
+    if any(b - a < 0.05 for a, b in zip(cuts, cuts[1:])):
+        raise ValueError("repères trop proches ou non croissants")
+    outs = [ensure_outside_inbox(root / "output" / "clips" / f"{src.stem}_{i}.mp4", root) for i in range(1, len(cuts))]
+    for o in outs:
+        if o.exists():
+            raise ValueError(f"existe déjà: clips/{o.name}")
+    outs[0].parent.mkdir(parents=True, exist_ok=True)
+    done = []
+    try:
+        for o, a, b in zip(outs, cuts, cuts[1:]):
+            avtools.split_clip(src, o, a, b - a)
+            done.append(o)
+    except Exception:
+        for o in done:
+            o.unlink(missing_ok=True)
+        raise
+    return {"out": [f"clips/{o.name}" for o in outs], "tool": "split"}
 
 
 def run_stack(root: Path, names: list[str], mode: str, fit: str = "ajuster") -> dict:

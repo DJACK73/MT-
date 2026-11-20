@@ -96,6 +96,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 <section id="outils"><h1>Outils</h1><p class="sub">Vidéos de inbox/. Les fichiers créés vont dans output/, sans jamais écraser.</p>
 <div class="box" id="tl"></div>
+<div class="box"><h2>Couper en 2 ou 4</h2><div class="row"><label>Vidéo<select id="spv"></select></label><label>Parties<select id="spn"><option value="2">2</option><option value="4">4</option></select></label></div><video id="spp" controls playsinline preload="metadata" style="width:100%;max-height:50vh;margin-top:12px;background:#000"></video><div class="row" style="margin-top:12px"><button class="btn" id="spm">Repère ici</button><button class="btn" id="spc">Effacer</button><span class="sub" id="spt"></span></div><p class="sub" id="spk" style="margin-top:8px"></p><div class="row" style="margin-top:12px"><button class="btn main" id="spg" disabled>Couper</button></div></div>
 <div class="box"><h2>Coller 2 à 4 vidéos</h2><div class="row"><label>Vidéo A<select id="sa"></select></label><label>Vidéo B<select id="sb"></select></label><label>Vidéo C<select id="sc"></select></label><label>Vidéo D<select id="sd"></select></label><label>Disposition<select id="sm"><option value="cote">Côte à côte</option><option value="dessus">L’une au-dessus de l’autre</option><option value="bout">Bout à bout</option><option value="incrust">Incrustation</option><option value="grille">Grille 2×2 (3-4 vidéos)</option></select></label><label>Cadrage<select id="sf"><option value="ajuster">Ajuster (barres noires)</option><option value="remplir">Remplir (recadrer)</option></select></label></div><div class="row" style="margin-top:14px"><button class="btn main" id="stk">Coller</button></div></div>
 <p class="msg" id="tmsg"></p></section>
 
@@ -327,6 +328,22 @@ async function loadInbox(){try{const v=await api('/api/inbox');
  $('tl').innerHTML=v.length?v.map((n,i)=>`<div class="vid"><span class="nm">${esc(n)}</span><button class="btn" data-t="audio" data-i="${i}">Extraire le son</button><button class="btn" data-t="muet" data-i="${i}">Retirer le son</button></div>`).join(''):'<p class="sub" style="margin:0">Aucune vidéo dans inbox/.</p>';
 
  const opts=v.map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('');$('sa').innerHTML=opts;$('sb').innerHTML=opts;$('sc').innerHTML='<option value="">—</option>'+opts;$('sd').innerHTML=$('sc').innerHTML;if(v.length>1)$('sb').value='1';
+ $('spv').innerHTML=opts;let sp=[];
+ const spshow=()=>{const p=$('spp'),d=Number(p.duration)||0,n=+$('spn').value-1;$('spt').textContent=fmt(p.currentTime)+' s / '+(d?fmt(d)+' s':'…');$('spk').textContent='Repères ('+sp.length+'/'+n+') : '+(sp.map(x=>fmt(x)+' s').join(' · ')||'aucun');$('spg').disabled=sp.length!==n||!v.length};
+ const spload=()=>{sp=[];if(!v.length){$('spp').removeAttribute('src');spshow();return}$('spp').src='/api/video/'+enc(v[+$('spv').value]);spshow()};
+ $('spv').onchange=spload;$('spn').onchange=()=>{sp=[];spshow()};
+ $('spp').onloadedmetadata=spshow;$('spp').ontimeupdate=spshow;
+ $('spp').onerror=()=>{$('tmsg').textContent='Lecture impossible dans le navigateur (codec).'};
+ $('spm').onclick=()=>{const p=$('spp'),d=Number(p.duration)||0,n=+$('spn').value-1,t=Math.round(p.currentTime*1000)/1000;
+  if(!d){$('tmsg').textContent='Vidéo non chargée.';return}
+  if(sp.length>=n){$('tmsg').textContent='Repères au complet : Couper, ou Effacer.';return}
+  if(t<0.05||t>d-0.05||sp.some(x=>Math.abs(x-t)<0.05)){$('tmsg').textContent='Repère invalide ici (début, fin ou déjà posé).';return}
+  $('tmsg').textContent='';sp.push(t);sp.sort((a,b)=>a-b);spshow()};
+ $('spc').onclick=()=>{sp=[];spshow()};
+ $('spg').onclick=async()=>{const k=$('spg');k.disabled=true;$('tmsg').textContent='Coupe en cours… (ré-encodage, plusieurs minutes si longue)';
+  try{const r=await api('/api/split',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:v[+$('spv').value],points:sp})});$('tmsg').textContent='Créé : output/'+r.out.join(', output/');sp=[]}
+  catch(x){$('tmsg').textContent=x.message}finally{spshow()}};
+ spload();
  $('stk').onclick=async()=>{if(v.length<2){$('tmsg').textContent='Il faut au moins deux vidéos dans inbox/.';return}
   const k=$('stk');k.disabled=true;$('tmsg').textContent='Collage en cours… (plusieurs minutes pour une longue vidéo)';
   try{const r=await api('/api/stack',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({videos:['sa','sb','sc','sd'].map(k=>$(k).value).filter(x=>x!=='').map(x=>v[+x]),mode:$('sm').value,fit:$('sf').value})});$('tmsg').textContent='Créé : output/'+r.out}

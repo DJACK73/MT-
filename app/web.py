@@ -102,6 +102,26 @@ async def tool(request: Request) -> Response:
     return await _call(webapi.run_tool, ROOT, body["name"], body["tool"])
 
 
+async def inbox_video(request: Request) -> Response:
+    try:
+        p = webapi.video_path(ROOT, request.path_params["name"])
+    except ValueError as e:
+        return _err(400, str(e))
+    return FileResponse(p)
+
+
+async def split_tool(request: Request) -> Response:
+    try:
+        body = await request.json()
+    except ValueError:
+        return _err(400, "JSON invalide")
+    pts = body.get("points") if isinstance(body, dict) else None
+    if (not isinstance(body, dict) or not isinstance(body.get("name"), str) or not isinstance(pts, list)
+            or not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in pts)):
+        return _err(400, "name et points attendus")
+    return await _call(webapi.run_split, ROOT, body["name"], [float(x) for x in pts])
+
+
 async def stack(request: Request) -> Response:
     try:
         body = await request.json()
@@ -225,6 +245,8 @@ app = Starlette(routes=[
     Route("/api/music", music),
     Route("/api/tool", tool, methods=["POST"]),
     Route("/api/stack", stack, methods=["POST"]),
+    Route("/api/video/{name}", inbox_video),
+    Route("/api/split", split_tool, methods=["POST"]),
     Route("/api/videos", videos),
     Route("/api/cut", cut, methods=["POST"]),
     Route("/api/export", export, methods=["POST"]),
