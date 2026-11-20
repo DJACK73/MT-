@@ -71,7 +71,7 @@ class WebTools(unittest.TestCase):
                 webapi.video_path(self.root, n)
 
     def test_split_bad(self) -> None:
-        for n, pts in (("../a.mp4", [0.5]), ("a.mp4", []), ("a.mp4", [0.3, 0.6])):
+        for n, pts in (("../a.mp4", [0.5]), ("a.mp4", []), ("a.mp4", [0.01 * i for i in range(1, 22)])):
             with self.assertRaises(ValueError):
                 webapi.run_split(self.root, n, pts)
 
@@ -83,7 +83,7 @@ class WebTools(unittest.TestCase):
             self.assertTrue((self.root / "output" / n).is_file())
         with self.assertRaises(ValueError):
             webapi.run_split(self.root, "a.mp4", [0.5])
-        for pts in ([0.0], [5.0], [float("nan")]):
+        for pts in ([0.0], [5.0], [float("nan")], [0.6, 0.3]):
             with self.assertRaises(ValueError):
                 webapi.run_split(self.root, "a.mp4", pts)
 
@@ -92,3 +92,8 @@ class WebTools(unittest.TestCase):
         r = webapi.run_split(self.root, "a.mp4", [0.25, 0.5, 0.75])
         self.assertEqual(len(r["out"]), 4)
         self.assertTrue((self.root / "output" / "clips" / "a_4.mp4").is_file())
+
+    @unittest.skipUnless(HAVE, "ffmpeg absent")
+    def test_split_free_count(self) -> None:
+        r = webapi.run_split(self.root, "a.mp4", [0.3, 0.7])
+        self.assertEqual(r["out"], ["clips/a_1.mp4", "clips/a_2.mp4", "clips/a_3.mp4"])

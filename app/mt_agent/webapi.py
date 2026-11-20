@@ -136,8 +136,8 @@ def video_path(root: Path, name: str) -> Path:
 
 def run_split(root: Path, name: str, points: list[float]) -> dict:
     src = video_path(root, name)
-    if len(points) not in (1, 3):
-        raise ValueError("1 repère (2 parties) ou 3 repères (4 parties) attendus")
+    if not 1 <= len(points) <= 20:
+        raise ValueError("1 à 20 repères attendus")
     total = media_duration(str(src))
     if total <= 0 or not all(0 < p < total for p in points):
         raise ValueError("repères hors de la vidéo")

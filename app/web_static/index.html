@@ -96,7 +96,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 <section id="outils"><h1>Outils</h1><p class="sub">Vidéos de inbox/. Les fichiers créés vont dans output/, sans jamais écraser.</p>
 <div class="box" id="tl"></div>
-<div class="box"><h2>Couper en 2 ou 4</h2><div class="row"><label>Vidéo<select id="spv"></select></label><label>Parties<select id="spn"><option value="2">2</option><option value="4">4</option></select></label></div><video id="spp" controls playsinline preload="metadata" style="width:100%;max-height:50vh;margin-top:12px;background:#000"></video><div class="row" style="margin-top:12px"><button class="btn" id="spm">Repère ici</button><button class="btn" id="spc">Effacer</button><span class="sub" id="spt"></span></div><p class="sub" id="spk" style="margin-top:8px"></p><div class="row" style="margin-top:12px"><button class="btn main" id="spg" disabled>Couper</button></div></div>
+<div class="box"><h2>Couper en plusieurs parties</h2><div class="row"><label>Vidéo<select id="spv"></select></label></div><video id="spp" controls playsinline preload="metadata" style="width:100%;max-height:50vh;margin-top:12px;background:#000"></video><div id="spb" style="position:relative;height:18px;margin-top:10px;background:var(--line);border-radius:6px"></div><div class="row" style="margin-top:12px"><button class="btn" id="spm">Repère ici</button><button class="btn" id="spc">Effacer</button><span class="sub" id="spt"></span></div><p class="sub" id="spk" style="margin-top:8px"></p><div class="row" style="margin-top:12px"><button class="btn main" id="spg" disabled>Couper</button></div></div>
 <div class="box"><h2>Coller 2 à 4 vidéos</h2><div class="row"><label>Vidéo A<select id="sa"></select></label><label>Vidéo B<select id="sb"></select></label><label>Vidéo C<select id="sc"></select></label><label>Vidéo D<select id="sd"></select></label><label>Disposition<select id="sm"><option value="cote">Côte à côte</option><option value="dessus">L’une au-dessus de l’autre</option><option value="bout">Bout à bout</option><option value="incrust">Incrustation</option><option value="grille">Grille 2×2 (3-4 vidéos)</option></select></label><label>Cadrage<select id="sf"><option value="ajuster">Ajuster (barres noires)</option><option value="remplir">Remplir (recadrer)</option></select></label></div><div class="row" style="margin-top:14px"><button class="btn main" id="stk">Coller</button></div></div>
 <p class="msg" id="tmsg"></p></section>
 
@@ -329,14 +329,15 @@ async function loadInbox(){try{const v=await api('/api/inbox');
 
  const opts=v.map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('');$('sa').innerHTML=opts;$('sb').innerHTML=opts;$('sc').innerHTML='<option value="">—</option>'+opts;$('sd').innerHTML=$('sc').innerHTML;if(v.length>1)$('sb').value='1';
  $('spv').innerHTML=opts;let sp=[];
- const spshow=()=>{const p=$('spp'),d=Number(p.duration)||0,n=+$('spn').value-1;$('spt').textContent=fmt(p.currentTime)+' s / '+(d?fmt(d)+' s':'…');$('spk').textContent='Repères ('+sp.length+'/'+n+') : '+(sp.map(x=>fmt(x)+' s').join(' · ')||'aucun');$('spg').disabled=sp.length!==n||!v.length};
+ const sptime=()=>{const p=$('spp'),d=Number(p.duration)||0;$('spt').textContent=fmt(p.currentTime)+' s / '+(d?fmt(d)+' s':'…')};
+ const spshow=()=>{const d=Number($('spp').duration)||0;sptime();$('spk').textContent=sp.length?sp.length+(sp.length>1?' repères':' repère')+' → '+(sp.length+1)+' parties : '+sp.map(x=>fmt(x)+' s').join(' · ')+' (clic sur un trait = retirer)':'Aucun repère';$('spb').innerHTML=d?sp.map((x,i)=>`<span data-i="${i}" title="Retirer" style="position:absolute;left:${x/d*100}%;top:-3px;width:10px;height:24px;margin-left:-5px;cursor:pointer;background:linear-gradient(90deg,transparent 4px,#7d8cff 4px,#7d8cff 6px,transparent 6px)"></span>`).join(''):'';$('spg').disabled=!sp.length||!v.length};
  const spload=()=>{sp=[];if(!v.length){$('spp').removeAttribute('src');spshow();return}$('spp').src='/api/video/'+enc(v[+$('spv').value]);spshow()};
- $('spv').onchange=spload;$('spn').onchange=()=>{sp=[];spshow()};
- $('spp').onloadedmetadata=spshow;$('spp').ontimeupdate=spshow;
+ $('spv').onchange=spload;$('spb').onclick=e=>{const s=e.target.closest('span[data-i]');if(!s)return;sp.splice(+s.dataset.i,1);spshow()};
+ $('spp').onloadedmetadata=spshow;$('spp').ontimeupdate=sptime;
  $('spp').onerror=()=>{$('tmsg').textContent='Lecture impossible dans le navigateur (codec).'};
- $('spm').onclick=()=>{const p=$('spp'),d=Number(p.duration)||0,n=+$('spn').value-1,t=Math.round(p.currentTime*1000)/1000;
+ $('spm').onclick=()=>{const p=$('spp'),d=Number(p.duration)||0,t=Math.round(p.currentTime*1000)/1000;
   if(!d){$('tmsg').textContent='Vidéo non chargée.';return}
-  if(sp.length>=n){$('tmsg').textContent='Repères au complet : Couper, ou Effacer.';return}
+  if(sp.length>=20){$('tmsg').textContent='20 repères maximum.';return}
   if(t<0.05||t>d-0.05||sp.some(x=>Math.abs(x-t)<0.05)){$('tmsg').textContent='Repère invalide ici (début, fin ou déjà posé).';return}
   $('tmsg').textContent='';sp.push(t);sp.sort((a,b)=>a-b);spshow()};
  $('spc').onclick=()=>{sp=[];spshow()};
