@@ -96,7 +96,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 <section id="outils"><h1>Outils</h1><p class="sub">Vidéos de inbox/. Les fichiers créés vont dans output/, sans jamais écraser.</p>
 <div class="box" id="tl"></div>
-<div class="box"><h2>Couper en plusieurs parties</h2><div class="row"><label>Vidéo<select id="spv"></select></label></div><video id="spp" controls playsinline preload="metadata" style="width:100%;max-height:50vh;margin-top:12px;background:#000"></video><div id="spb" style="position:relative;height:18px;margin-top:10px;background:var(--line);border-radius:6px"></div><div class="row" style="margin-top:12px"><button class="btn" id="spm">Repère ici</button><button class="btn" id="spc">Effacer</button><span class="sub" id="spt"></span></div><p class="sub" id="spk" style="margin-top:8px"></p><div class="row" style="margin-top:12px"><button class="btn main" id="spg" disabled>Couper</button></div></div>
+<div class="box"><h2>Couper en plusieurs parties</h2><div class="row"><label>Vidéo<select id="spv"></select></label></div><video id="spp" controls playsinline preload="metadata" style="width:100%;max-height:50vh;margin-top:12px;background:#000"></video><div id="spb" style="position:relative;height:18px;margin-top:10px;background:var(--line);border-radius:6px"></div><div class="row" style="margin-top:12px"><button class="btn" id="spm">Repère ici</button><button class="btn" id="spc">Effacer</button><span class="sub" id="spt"></span></div><p class="sub" id="spk" style="margin-top:8px"></p><div class="row" style="margin-top:12px"><button class="btn main" id="spg" disabled>Couper</button></div></div><div class="box"><h2>Retirer le bandeau visage (plusieurs vidéos)</h2><p class="sub">Coche les vidéos, règle la largeur à retirer sur l’aperçu : la vidéo est recadrée, sans zone blanche.</p><div id="rcl"></div><div class="row" style="margin-top:12px"><label>Côté du visage<select id="rcs"><option value="gauche">Gauche</option><option value="droite">Droite</option></select></label><label>Largeur retirée <span id="rcw">25</span> %<input type="range" id="rcr" min="5" max="60" value="25"></label><label>Aperçu<select id="rcv"></select></label></div><div id="rcb" style="position:relative;margin-top:12px"><video id="rcp" controls playsinline preload="metadata" style="width:100%;display:block;background:#000"></video><div id="rco" style="position:absolute;top:0;bottom:0;pointer-events:none;background:rgba(0,0,0,.65);border:2px solid #ff5d5d"></div></div><div class="row" style="margin-top:12px"><button class="btn main" id="rcg" disabled>Retirer le bandeau</button></div></div>
 <div class="box"><h2>Coller 2 à 4 vidéos</h2><div class="row"><label>Vidéo A<select id="sa"></select></label><label>Vidéo B<select id="sb"></select></label><label>Vidéo C<select id="sc"></select></label><label>Vidéo D<select id="sd"></select></label><label>Disposition<select id="sm"><option value="cote">Côte à côte</option><option value="dessus">L’une au-dessus de l’autre</option><option value="bout">Bout à bout</option><option value="incrust">Incrustation</option><option value="grille">Grille 2×2 (3-4 vidéos)</option></select></label><label>Cadrage<select id="sf"><option value="ajuster">Ajuster (barres noires)</option><option value="remplir">Remplir (recadrer)</option></select></label></div><div class="row" style="margin-top:14px"><button class="btn main" id="stk">Coller</button></div></div>
 <p class="msg" id="tmsg"></p></section>
 
@@ -348,6 +348,27 @@ async function loadInbox(){try{const v=await api('/api/inbox');
   try{const r=await api('/api/split',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:v[+$('spv').value],points:sp})});$('tmsg').textContent='Créé : output/'+r.out.join(', output/');sp=[]}
   catch(x){$('tmsg').textContent=x.message}finally{$('tox').hidden=true;spshow()}};
  spload();
+ const rcpick=new Set();
+ const rcover=()=>{const r=+$('rcr').value,o=$('rco'),g=$('rcs').value==='gauche';$('rcw').textContent=r;o.style.width=r+'%';o.style.left=g?'0':'auto';o.style.right=g?'auto':'0'};
+ const rcbtn=()=>{$('rcg').disabled=!rcpick.size};
+ $('rcl').innerHTML=v.map((n,i)=>`<label style="display:block"><input type="checkbox" data-i="${i}"> ${esc(n)}</label>`).join('')||'<p class="sub">Aucune vidéo dans inbox/.</p>';
+ $('rcl').onchange=e=>{const c=e.target.closest('input[data-i]');if(!c)return;if(c.checked)rcpick.add(+c.dataset.i);else rcpick.delete(+c.dataset.i);rcbtn()};
+ $('rcv').innerHTML=opts;
+ $('rcv').onchange=()=>{$('rcp').src=v.length?'/api/video/'+enc(v[+$('rcv').value]):''};
+ $('rcr').oninput=rcover;$('rcs').onchange=rcover;
+ let rcT=null;
+ const rcpoll=async()=>{clearTimeout(rcT);let j;
+  try{j=await api('/api/cropjob')}catch(e){$('tmsg').textContent=e.message;rcbtn();$('tox').hidden=true;return}
+  if(j.state==='running'){$('tox').hidden=false;$('tmsg').textContent='Recadrage '+(j.done+1)+'/'+j.total+' : '+j.current+'…';rcT=setTimeout(rcpoll,1500);return}
+  $('tox').hidden=true;rcbtn();
+  if(j.state==='done'){const ann=(j.errors||[]).some(x=>x.includes('annulé'));
+   $('tmsg').textContent=ann?'Annulé. '+j.results.length+' vidéo(s) déjà terminée(s) dans output/recadre.':j.results.length+' vidéo(s) recadrée(s) dans output/recadre'+(j.errors.length?' · erreurs : '+j.errors.join(' ; '):'')+'.'}};
+ $('rcg').onclick=async()=>{if(!rcpick.size)return;
+  try{await api('/api/cropjob',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({names:[...rcpick].sort((a,b)=>a-b).map(i=>v[i]),side:$('rcs').value,pct:+$('rcr').value})})}
+  catch(e){$('tmsg').textContent=e.message;return}
+  $('rcg').disabled=true;$('tmsg').textContent='Recadrage en cours…';rcpoll()};
+ api('/api/cropjob').then(j=>{if(j.state==='running'){$('rcg').disabled=true;rcpoll()}}).catch(()=>{});
+ rcover();$('rcv').onchange();
  if(!$('tox')){const t=document.createElement('button');t.className='btn';t.id='tox';t.textContent='Annuler';t.hidden=true;$('tmsg').after(t);t.onclick=async()=>{try{await api('/api/cancel',{method:'POST'})}catch(e){$('tmsg').textContent=e.message}}}
  $('stk').onclick=async()=>{if(v.length<2){$('tmsg').textContent='Il faut au moins deux vidéos dans inbox/.';return}
   const k=$('stk');k.disabled=true;$('tox').hidden=false;$('tmsg').textContent='Collage en cours… (plusieurs minutes pour une longue vidéo)';

@@ -165,6 +165,18 @@ async def job(request: Request) -> Response:
     return _Json(webapi.get_job())
 
 
+async def cropjob(request: Request) -> Response:
+    if request.method == "GET":
+        return _Json(webapi.get_cropjob())
+    try:
+        body = await request.json()
+    except ValueError:
+        return _err(400, "JSON invalide")
+    if not isinstance(body, dict):
+        return _err(400, "objet JSON attendu")
+    return await _call(webapi.start_crop, ROOT, body.get("names"), body.get("side"), body.get("pct"))
+
+
 async def cancel(request: Request) -> Response:
     return _Json(webapi.cancel_jobs())
 
@@ -256,6 +268,7 @@ app = Starlette(routes=[
     Route("/api/export", export, methods=["POST"]),
     Route("/api/job", job),
     Route("/api/cancel", cancel, methods=["POST"]),
+    Route("/api/cropjob", cropjob, methods=["GET", "POST"]),
     Route("/api/cutjob", cutjob, methods=["GET", "POST"]),
     Route("/api/compose", compose, methods=["POST"]),
     Route("/api/clean/{level:int}", clean, methods=["GET", "POST"]),

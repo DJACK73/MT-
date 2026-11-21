@@ -70,3 +70,12 @@ def split_clip(src: Path, out: Path, start: float, length: float) -> str:
     return run_ffmpeg(["-ss", f"{start:.3f}", "-i", str(src), "-t", f"{length:.3f}", "-map", "0:v:0", "-map", "0:a:0?",
                        "-sn", "-dn", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
                        "-c:a", "aac", "-b:a", "192k"], out, "mp4")
+
+
+def crop_video(src: Path, out: Path, side: str, pct: float) -> str:
+    keep = 1 - pct / 100
+    w = f"trunc(iw*{keep:.4f}/2)*2"
+    x = "0" if side == "droite" else "iw-ow"
+    return run_ffmpeg(["-i", str(src), "-vf", f"crop=w={w}:h=trunc(ih/2)*2:x={x}:y=0", "-map", "0:v:0", "-map", "0:a:0?",
+                       "-sn", "-dn", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+                       "-c:a", "aac", "-b:a", "192k"], out, "mp4", timeout=14400)

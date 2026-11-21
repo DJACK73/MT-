@@ -141,3 +141,38 @@ class WebTools(unittest.TestCase):
         self.assertEqual(res, ["annulé"])
         self.assertFalse(out.exists())
         self.assertEqual(list(out.parent.glob("*.part")), [])
+
+    def test_crop_bad(self) -> None:
+        for names, side, pct in ((["../a.mp4"], "gauche", 25), ([], "gauche", 25), (["a.mp4"], "haut", 25),
+                                 (["a.mp4"], "gauche", 0), (["a.mp4"], "gauche", 80),
+                                 (["a.mp4", "a.mp4"], "gauche", 25)):
+            with self.assertRaises(ValueError):
+                webapi.start_crop(self.root, names, side, pct)
+
+    @unittest.skipUnless(HAVE, "ffmpeg absent")
+    def test_crop_job_ok(self) -> None:
+        import time
+        webapi.start_crop(self.root, ["a.mp4"], "droite", 25)
+        j: dict = {}
+        for _ in range(300):
+            j = webapi.get_cropjob()
+            if j.get("state") == "done":
+                break
+            time.sleep(0.1)
+        self.assertEqual(j.get("results"), ["recadre/a_sans-visage.mp4"])
+        self.assertEqual(j.get("errors"), [])
+        self.assertTrue((self.root / "output" / "recadre" / "a_sans-visage.mp4").is_file())
+        with self.assertRaises(ValueError):
+            webapi.start_crop(self.root, ["a.mp4"], "droite", 25)
+
+    @unittest.skipUnless(HAVE, "ffmpeg absent")
+    def test_crop_sides(self) -> None:
+        from mt_agent import avtools
+        for side in ("gauche", "droite"):
+            out = self.root / "output" / f"c_{side}.mp4"
+            out.parent.mkdir(exist_ok=True)
+            avtools.crop_video(self.root / "inbox" / "a.mp4", out, side, 25.0)
+            w = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                "stream=width", "-of", "csv=p=0", str(out)],
+                               capture_output=True, text=True).stdout.strip()
+            self.assertEqual(w, "48")

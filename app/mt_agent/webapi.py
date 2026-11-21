@@ -163,6 +163,58 @@ def run_split(root: Path, name: str, points: list[float]) -> dict:
     return {"out": [f"clips/{o.name}" for o in outs], "tool": "split"}
 
 
+_XJOB: dict = {}
+
+
+def get_cropjob() -> dict:
+    with _LOCK:
+        return dict(_XJOB)
+
+
+def start_crop(root: Path, names, side: str, pct) -> dict:
+    if not isinstance(names, list) or not 1 <= len(names) <= 50 or not all(isinstance(n, str) for n in names):
+        raise ValueError("names: liste de 1 à 50 vidéos attendue")
+    if side not in ("gauche", "droite"):
+        raise ValueError("côté: gauche ou droite attendu")
+    if not _isn(pct) or not 1 <= pct <= 70:
+        raise ValueError("largeur: nombre entre 1 et 70 (%) attendu")
+    srcs = [video_path(root, n) for n in names]
+    outs = [ensure_outside_inbox(root / "output" / "recadre" / f"{s.stem}_sans-visage.mp4", root) for s in srcs]
+    if len({o.name for o in outs}) != len(outs):
+        raise ValueError("vidéo en double")
+    dup = [o.name for o in outs if o.exists()]
+    if dup:
+        raise ValueError("existe déjà: " + ", ".join(dup))
+    with _LOCK:
+        if "running" in (_CJOB.get("state"), _JOB.get("state"), _XJOB.get("state")):
+            raise PlanError("une tâche est déjà en cours")
+        _XJOB.clear()
+        _XJOB.update(state="running", done=0, total=len(srcs), current=names[0])
+    ep0 = epoch()
+
+    def work() -> None:
+        res: list = []
+        errs: list = []
+        for k, (n, s, o) in enumerate(zip(names, srcs, outs)):
+            with _LOCK:
+                _XJOB.update(done=k, current=n)
+            try:
+                o.parent.mkdir(parents=True, exist_ok=True)
+                with cancellable(ep0):
+                    avtools.crop_video(s, o, side, float(pct))
+                res.append(f"recadre/{o.name}")
+            except Exception as e:
+                errs.append(f"{n}: {str(e)[-200:]}")
+                if "annulé" in str(e):
+                    break
+        with _LOCK:
+            _XJOB.clear()
+            _XJOB.update(state="done", done=len(res), total=len(srcs), results=res, errors=errs)
+
+    threading.Thread(target=work, daemon=True).start()
+    return {"started": True}
+
+
 def cancel_jobs() -> dict:
     return {"cancelled": cancel_all()}
 
