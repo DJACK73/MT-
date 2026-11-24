@@ -466,7 +466,7 @@ def start_export(root: Path, name: str, kind: str, ratio: str, speed: float,
     global _THREAD
     if kind not in ("video", "clips"):
         raise ValueError(f"type d'export inconnu: {kind}")
-    if ratio not in ("9:16", "16:9", "1:1"):
+    if ratio not in (None, "9:16", "16:9", "1:1"):
         raise ValueError(f"format inconnu: {ratio}")
     if audio not in ("none", "source", "music", "mix"):
         raise ValueError(f"son inconnu: {audio}")
@@ -477,7 +477,8 @@ def start_export(root: Path, name: str, kind: str, ratio: str, speed: float,
     mir = _mirror(mirror or [])
     plan = _load(root, name)
     mir = _mirror(mir, len(plan.scenes))
-    look = _look(root, ratio, float(speed), audio, mir, opts or {})
+    look = _look(root, ratio, float(speed), audio, mir,
+                 {**(opts or {}), "fit": "none"} if ratio is None and isinstance(opts or {}, dict) else (opts or {}))
     with _LOCK:
         if _CJOB.get("state") == "running":
             raise PlanError("une découpe est en cours : attends sa fin")
