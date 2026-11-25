@@ -78,11 +78,14 @@ class WebTools(unittest.TestCase):
     @unittest.skipUnless(HAVE, "ffmpeg absent")
     def test_split_two(self) -> None:
         r = webapi.run_split(self.root, "a.mp4", [0.5])
-        self.assertEqual(r["out"], ["clips/a_1.mp4", "clips/a_2.mp4"])
+        self.assertEqual([n[-6:] for n in r["out"]], ["_1.mp4", "_2.mp4"])
+        self.assertTrue(all(n.startswith("clips/a_") for n in r["out"]))
         for n in r["out"]:
             self.assertTrue((self.root / "output" / n).is_file())
         with self.assertRaises(ValueError):
             webapi.run_split(self.root, "a.mp4", [0.5])
+        r2 = webapi.run_split(self.root, "a.mp4", [0.3])  # autres repères : acceptée
+        self.assertTrue(set(r["out"]).isdisjoint(r2["out"]))
         for pts in ([0.0], [5.0], [float("nan")], [0.6, 0.3]):
             with self.assertRaises(ValueError):
                 webapi.run_split(self.root, "a.mp4", pts)
@@ -91,12 +94,12 @@ class WebTools(unittest.TestCase):
     def test_split_four(self) -> None:
         r = webapi.run_split(self.root, "a.mp4", [0.25, 0.5, 0.75])
         self.assertEqual(len(r["out"]), 4)
-        self.assertTrue((self.root / "output" / "clips" / "a_4.mp4").is_file())
+        self.assertTrue(all((self.root / "output" / n).is_file() for n in r["out"]))
 
     @unittest.skipUnless(HAVE, "ffmpeg absent")
     def test_split_free_count(self) -> None:
         r = webapi.run_split(self.root, "a.mp4", [0.3, 0.7])
-        self.assertEqual(r["out"], ["clips/a_1.mp4", "clips/a_2.mp4", "clips/a_3.mp4"])
+        self.assertEqual([n[-6:] for n in r["out"]], ["_1.mp4", "_2.mp4", "_3.mp4"])
 
     def test_cancel_jobs_idle(self) -> None:
         self.assertEqual(webapi.cancel_jobs(), {"cancelled": 0})

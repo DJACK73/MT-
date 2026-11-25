@@ -5,6 +5,7 @@ from . import avtools
 from .export import Look, export_clips, export_plan
 from .clean import plan_clean, run_clean, size_of
 from .preview import preview_clip
+import hashlib
 from pathlib import Path
 from .approval import PlanError, approve, is_approved, plan_id, save_plan
 from .avtools import extract_audio, remove_audio, stack_videos
@@ -145,10 +146,11 @@ def run_split(root: Path, name: str, points: list[float]) -> dict:
     cuts = [0.0, *points, total]
     if any(b - a < 0.05 for a, b in zip(cuts, cuts[1:])):
         raise ValueError("repères trop proches ou non croissants")
-    outs = [ensure_outside_inbox(root / "output" / "clips" / f"{src.stem}_{i}.mp4", root) for i in range(1, len(cuts))]
+    tag = hashlib.sha1(",".join(f"{p:.3f}" for p in points).encode()).hexdigest()[:6]
+    outs = [ensure_outside_inbox(root / "output" / "clips" / f"{src.stem}_{tag}_{i}.mp4", root) for i in range(1, len(cuts))]
     for o in outs:
         if o.exists():
-            raise ValueError(f"existe déjà: clips/{o.name}")
+            raise ValueError(f"déjà coupée à ces endroits: clips/{o.name}")
     outs[0].parent.mkdir(parents=True, exist_ok=True)
     done = []
     try:
