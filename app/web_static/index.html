@@ -76,11 +76,12 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 [hidden]{display:none!important}
 #cord .vid{display:flex;gap:8px;align-items:center;margin-bottom:6px}#cord .nm{flex:1;min-width:0}#cord .btn{padding:4px 10px}
 #cpl details.box{margin-bottom:12px}#cpl .grid{margin-top:12px}
+details.box>summary{cursor:pointer;font-size:1.15em;font-weight:700}details.box[open]>summary{margin-bottom:12px}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header class="top"><b>🎬 MT · Montage</b><div style="display:flex;gap:10px;align-items:center"><details class="guide menu" style="order:1"><summary aria-label="Réglages">⋮</summary><div class="gbody"><label>Thème<select id="theme"><option value="auto">Auto</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label><label>Largeur<select id="wid"><option value="narrow">Étroite</option><option value="wide">Large</option></select></label></div></details><details class="guide"><summary>ℹ Guide</summary><div class="gbody"><p>① Découper → ② Composer (plusieurs vidéos, facultatif) → ③ Sélection → ④ Export : coche les scènes, « Appliquer la sélection », « Approuver » (③), puis réglages et export (④), outils son et collage (⑤), nettoyage (⑥).</p><p>③ : Sélection (cases, ▶ voir, miroir, Inverser) → Actions (appliquer, approuver). ④ : Réglages (cadrage, son) → Export (vitesse, qualité, exports).</p><p>Son : « Sans audio » par défaut. « Musique ajoutée » : un fichier de inbox/musique/ (une vidéo placée là est convertie en audio) ; le calage sur les battements est une option décochée.</p><p>① : Auto (scènes), Manuel (plages début-fin) ou Aucune (vidéo entière) ; la découpe tourne en tâche de fond.</p><p>Dossiers : vidéos dans inbox/videos/, musique dans inbox/musique/. ② : choisis des scènes de plusieurs vidéos coupées, ordonne-les (↑ ↓ ✕), « Créer le plan composé » ; en ③ chaque scène d’un plan composé affiche la lettre de sa vidéo d’origine.</p></div></details></div></header>
+<header class="top"><b>🎬 MT · Montage</b><div style="display:flex;gap:10px;align-items:center"><details class="guide menu" style="order:1"><summary aria-label="Réglages">⋮</summary><div class="gbody"><label>Thème<select id="theme"><option value="auto">Auto</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label><label>Largeur<select id="wid"><option value="narrow">Étroite</option><option value="wide">Large</option></select></label></div></details><details class="guide"><summary>ℹ Guide</summary><div class="gbody"><p>① Découper → ② Composer (plusieurs vidéos, facultatif) → ③ Sélection → ④ Export : coche les scènes, « Appliquer la sélection », « Approuver » (③), puis réglages et export (④), outils son et collage (⑤), nettoyage (⑥).</p><p>③ : Sélection (cases, ▶ voir, miroir, Inverser) → Actions (appliquer, approuver). ④ : Réglages (cadrage, son) → Export (vitesse, qualité, exports).</p><p>Son : « Sans audio » par défaut. « Musique ajoutée » : un fichier de inbox/musique/ (une vidéo placée là est convertie en audio) ; le calage sur les battements est une option décochée.</p><p>① : Auto (scènes), Manuel (plages début-fin) ou Aucune (vidéo entière) ; la découpe tourne en tâche de fond.</p><p>⑤ : les cartes sont fermées au départ, clique sur le titre pour ouvrir. Couper en plusieurs parties, coller 2 à 4 vidéos, couper une musique.</p><p>Dossiers : vidéos dans inbox/videos/, musique dans inbox/musique/. ② : choisis des scènes de plusieurs vidéos coupées, ordonne-les (↑ ↓ ✕), « Créer le plan composé » ; en ③ chaque scène d’un plan composé affiche la lettre de sa vidéo d’origine.</p></div></details></div></header>
 <nav id="nav" aria-label="Étapes"></nav>
 
 <section id="decouper"><h1>Découpe tes vidéos</h1><p class="sub">Rien n’est coché au départ. Une vidéo déjà coupée avec les mêmes options se rouvre sans redécoupe.</p>
@@ -96,8 +97,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 <section id="outils"><h1>Outils</h1><p class="sub">Vidéos de inbox/. Les fichiers créés vont dans output/, sans jamais écraser.</p>
 <div class="box" id="tl"></div>
-<div class="box"><h2>Couper en plusieurs parties</h2><div class="row"><label>Vidéo<select id="spv"></select></label></div><video id="spp" controls playsinline preload="metadata" style="width:100%;max-height:50vh;margin-top:12px;background:#000"></video><div id="spb" style="position:relative;height:18px;margin-top:10px;background:var(--line);border-radius:6px"></div><div class="row" style="margin-top:12px"><button class="btn" id="spm">Repère ici</button><button class="btn" id="spc">Effacer</button><span class="sub" id="spt"></span></div><p class="sub" id="spk" style="margin-top:8px"></p><div class="row" style="margin-top:12px"><button class="btn main" id="spg" disabled>Couper</button><button class="btn" id="spx" hidden>Annuler</button></div><p class="msg" id="spmsg"></p></div>
-<div class="box"><h2>Coller 2 à 4 vidéos</h2><div class="row"><label>Vidéo A<select id="sa"></select></label><label>Vidéo B<select id="sb"></select></label><label>Vidéo C<select id="sc"></select></label><label>Vidéo D<select id="sd"></select></label><label>Disposition<select id="sm"><option value="cote">Côte à côte</option><option value="dessus">L’une au-dessus de l’autre</option><option value="bout">Bout à bout</option><option value="incrust">Incrustation</option><option value="grille">Grille 2×2 (3-4 vidéos)</option></select></label><label>Cadrage<select id="sf"><option value="ajuster">Ajuster (barres noires)</option><option value="remplir">Remplir (recadrer)</option></select></label></div><div class="row" style="margin-top:14px"><button class="btn main" id="stk">Coller</button></div></div>
+<details class="box"><summary>Couper en plusieurs parties</summary><div class="row"><label>Vidéo<select id="spv"></select></label></div><video id="spp" controls playsinline preload="metadata" style="width:100%;max-height:50vh;margin-top:12px;background:#000"></video><div id="spb" style="position:relative;height:18px;margin-top:10px;background:var(--line);border-radius:6px"></div><div class="row" style="margin-top:12px"><button class="btn" id="spm">Repère ici</button><button class="btn" id="spc">Effacer</button><span class="sub" id="spt"></span></div><p class="sub" id="spk" style="margin-top:8px"></p><div class="row" style="margin-top:12px"><button class="btn main" id="spg" disabled>Couper</button><button class="btn" id="spx" hidden>Annuler</button></div><p class="msg" id="spmsg"></p></details>
+<details class="box"><summary>Coller 2 à 4 vidéos</summary><div class="row"><label>Vidéo A<select id="sa"></select></label><label>Vidéo B<select id="sb"></select></label><label>Vidéo C<select id="sc"></select></label><label>Vidéo D<select id="sd"></select></label><label>Disposition<select id="sm"><option value="cote">Côte à côte</option><option value="dessus">L’une au-dessus de l’autre</option><option value="bout">Bout à bout</option><option value="incrust">Incrustation</option><option value="grille">Grille 2×2 (3-4 vidéos)</option></select></label><label>Cadrage<select id="sf"><option value="ajuster">Ajuster (barres noires)</option><option value="remplir">Remplir (recadrer)</option></select></label></div><div class="row" style="margin-top:14px"><button class="btn main" id="stk">Coller</button></div></details>
+<details class="box"><summary>Couper une musique</summary><div class="row"><label>Musique<select id="mcv"></select></label></div><audio id="mcp" controls preload="metadata" style="width:100%;margin-top:12px"></audio><div id="mcb" style="position:relative;height:18px;margin-top:10px;background:var(--line);border-radius:6px"></div><div class="row" style="margin-top:12px"><button class="btn" id="mcm">Repère ici</button><button class="btn" id="mcc">Effacer</button><span class="sub" id="mct"></span></div><p class="sub" id="mck" style="margin-top:8px"></p><div class="row" style="margin-top:12px"><button class="btn main" id="mcg" disabled>Couper</button><button class="btn" id="mcx" hidden>Annuler</button></div><p class="msg" id="mcmsg"></p></details>
 <p class="msg" id="tmsg"></p></section>
 
 <section id="composer"><h1>Compose (facultatif)</h1><p class="sub">Seules les vidéos coupées à l’étape précédente apparaissent ici.</p>
@@ -327,7 +329,36 @@ $('dok').onclick=async()=>{const l=clLvl;$('dok').disabled=true;
  catch(x){$('dlg').close();$('clmsg').textContent=x.message}};
 async function loadVideos(){try{V=await api('/api/videos')}catch(e){V=[];$('cutmsg').textContent=e.message}drawV()}
 loadVideos();
-async function loadInbox(){try{const v=await api('/api/inbox');
+let mp=[],mcInit=false;
+const mctime=()=>{const p=$("mcp"),d=Number(p.duration)||0;$("mct").textContent=fmt(p.currentTime)+" s / "+(d?fmt(d)+" s":"…")};
+const mcshow=()=>{const p=$("mcp"),d=Number(p.duration)||0;mctime();
+ $("mcb").innerHTML=d?mp.map((t,i)=>`<span data-i="${i}" title="Retirer" style="position:absolute;top:0;bottom:0;left:${(t/d*100).toFixed(2)}%;width:4px;margin-left:-2px;background:#7c83ff;cursor:pointer"></span>`).join(""):"";
+ $("mck").textContent=mp.length?mp.length+(mp.length>1?" repères":" repère")+" → "+(mp.length+1)+" parties":"Aucun repère";
+ $("mcg").disabled=!mp.length||!$("mcv").value};
+const mcload=()=>{mp=[];const m=$("mcv").value;if(!m){$("mcp").removeAttribute("src");mcshow();return}$("mcp").src="/api/musicfile/"+enc(m);mcshow()};
+async function loadMusicCut(){
+ let l=[];try{l=await api("/api/music")}catch(e){}
+ const cur=$("mcv").value;
+ $("mcv").innerHTML=l.length?l.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join(""):"<option value=\"\">(inbox/musique/ vide)</option>";
+ if(l.includes(cur))$("mcv").value=cur;
+ if(mcInit){if($("mcv").value!==cur)mcload();return}
+ mcInit=true;
+ $("mcv").onchange=mcload;
+ $("mcb").onclick=e=>{const s=e.target.closest("span[data-i]");if(!s)return;mp.splice(+s.dataset.i,1);mcshow()};
+ $("mcp").onloadedmetadata=mcshow;$("mcp").ontimeupdate=mctime;
+ $("mcp").onerror=()=>{$("mcmsg").textContent="Lecture impossible dans le navigateur (codec)."};
+ $("mcm").onclick=()=>{const p=$("mcp"),d=Number(p.duration)||0,t=Math.round(p.currentTime*1000)/1000;
+  if(!d){$("mcmsg").textContent="Musique non chargée.";return}
+  if(mp.length>=20){$("mcmsg").textContent="20 repères maximum.";return}
+  if(t<0.05||t>d-0.05||mp.some(x=>Math.abs(x-t)<0.05)){$("mcmsg").textContent="Repère invalide ici (début, fin ou déjà posé).";return}
+  $("mcmsg").textContent="";mp.push(t);mp.sort((a,b)=>a-b);mcshow()};
+ $("mcc").onclick=()=>{mp=[];mcshow()};
+ $("mcg").onclick=async()=>{const k=$("mcg");k.disabled=true;$("mcx").hidden=false;$("mcmsg").textContent="Coupe en cours…";
+  try{const r=await api("/api/splitmusic",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:$("mcv").value,points:mp})});$("mcmsg").textContent="Créé : output/"+r.out.join(", output/");mp=[]}
+  catch(x){$("mcmsg").textContent=x.message}finally{$("mcx").hidden=true;mcshow()}};
+ $("mcx").onclick=async()=>{try{await api("/api/cancel",{method:"POST"})}catch(e){$("mcmsg").textContent=e.message}};
+ mcload()}
+async function loadInbox(){loadMusicCut();try{const v=await api('/api/inbox');
  $('tl').innerHTML=v.length?v.map((n,i)=>`<div class="vid"><span class="nm">${esc(n)}</span><button class="btn" data-t="audio" data-i="${i}">Extraire le son</button><button class="btn" data-t="muet" data-i="${i}">Retirer le son</button></div>`).join(''):'<p class="sub" style="margin:0">Aucune vidéo dans inbox/.</p>';
 
  const opts=v.map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('');$('sa').innerHTML=opts;$('sb').innerHTML=opts;$('sc').innerHTML='<option value="">—</option>'+opts;$('sd').innerHTML=$('sc').innerHTML;if(v.length>1)$('sb').value='1';

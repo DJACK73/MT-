@@ -165,6 +165,42 @@ def run_split(root: Path, name: str, points: list[float]) -> dict:
     return {"out": [f"clips/{o.name}" for o in outs], "tool": "split"}
 
 
+def music_path(root: Path, name: str) -> Path:
+    src = _mdir(root) / name
+    if Path(name).name != name or src.suffix.lower() not in (_AUDIO_EXT | _VIDEO_EXT) or not src.is_file():
+        raise ValueError(f"musique invalide: {name}")
+    return src
+
+
+def run_split_music(root: Path, name: str, points: list[float]) -> dict:
+    src = music_path(root, name)
+    if not 1 <= len(points) <= 20:
+        raise ValueError("1 à 20 repères attendus")
+    total = media_duration(str(src))
+    if total <= 0 or not all(0 < p < total for p in points):
+        raise ValueError("repères hors de la musique")
+    cuts = [0.0, *points, total]
+    if any(b - a < 0.05 for a, b in zip(cuts, cuts[1:])):
+        raise ValueError("repères trop proches ou non croissants")
+    tag = hashlib.sha1(",".join(f"{p:.3f}" for p in points).encode()).hexdigest()[:6]
+    outs = [ensure_outside_inbox(root / "output" / "audio" / f"{src.stem}_{tag}_{i}.m4a", root) for i in range(1, len(cuts))]
+    for o in outs:
+        if o.exists():
+            raise ValueError(f"déjà coupée à ces endroits: audio/{o.name}")
+    outs[0].parent.mkdir(parents=True, exist_ok=True)
+    done = []
+    try:
+        with cancellable():
+            for o, a, b in zip(outs, cuts, cuts[1:]):
+                avtools.split_audio(src, o, a, b - a)
+                done.append(o)
+    except Exception:
+        for o in done:
+            o.unlink(missing_ok=True)
+        raise
+    return {"out": [f"audio/{o.name}" for o in outs], "tool": "split"}
+
+
 _XJOB: dict = {}
 
 

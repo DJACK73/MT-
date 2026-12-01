@@ -91,6 +91,20 @@ class WebTools(unittest.TestCase):
                 webapi.run_split(self.root, "a.mp4", pts)
 
     @unittest.skipUnless(HAVE, "ffmpeg absent")
+    @unittest.skipUnless(HAVE, "ffmpeg")
+    def test_split_music(self) -> None:
+        m = self.root / "inbox" / "musique"
+        m.mkdir()
+        subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i",
+                        "sine=frequency=440:duration=2", "-c:a", "aac", str(m / "s.m4a")], check=True, capture_output=True)
+        r = webapi.run_split_music(self.root, "s.m4a", [1.0])
+        self.assertEqual(len(r["out"]), 2)
+        for o in r["out"]:
+            self.assertTrue((self.root / "output" / o).is_file())
+        for n, pts in (("s.m4a", [1.0]), ("../a.mp4", [1.0]), ("s.m4a", [5.0])):
+            with self.assertRaises(ValueError):
+                webapi.run_split_music(self.root, n, pts)
+
     def test_split_four(self) -> None:
         r = webapi.run_split(self.root, "a.mp4", [0.25, 0.5, 0.75])
         self.assertEqual(len(r["out"]), 4)
