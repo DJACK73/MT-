@@ -201,6 +201,20 @@ def run_split_music(root: Path, name: str, points: list[float]) -> dict:
     return {"out": [f"audio/{o.name}" for o in outs], "tool": "split"}
 
 
+def run_join_music(root: Path, names: list) -> dict:
+    if not isinstance(names, list) or not 2 <= len(names) <= 4 or not all(isinstance(n, str) for n in names):
+        raise ValueError("2 à 4 musiques attendues")
+    srcs = [music_path(root, n) for n in names]
+    tag = hashlib.sha1("|".join(f"{s.name}:{s.stat().st_size}" for s in srcs).encode()).hexdigest()[:6]
+    out = ensure_outside_inbox(root / "output" / "audio" / f"colle_{tag}.m4a", root)
+    if out.exists():
+        raise ValueError(f"déjà collée dans cet ordre: audio/{out.name}")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with cancellable():
+        avtools.join_audio(srcs, out)
+    return {"out": f"audio/{out.name}", "tool": "join"}
+
+
 _XJOB: dict = {}
 
 

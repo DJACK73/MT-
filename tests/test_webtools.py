@@ -105,6 +105,19 @@ class WebTools(unittest.TestCase):
             with self.assertRaises(ValueError):
                 webapi.run_split_music(self.root, n, pts)
 
+    @unittest.skipUnless(HAVE, "ffmpeg")
+    def test_join_music(self) -> None:
+        m = self.root / "inbox" / "musique"
+        m.mkdir()
+        for n, f in (("a.m4a", 440), ("b.m4a", 660)):
+            subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i",
+                            f"sine=frequency={f}:duration=1", "-c:a", "aac", str(m / n)], check=True, capture_output=True)
+        r = webapi.run_join_music(self.root, ["a.m4a", "b.m4a"])
+        self.assertTrue((self.root / "output" / r["out"]).is_file())
+        for names in (["a.m4a"], ["a.m4a"] * 5, ["a.m4a", "../a.mp4"], ["a.m4a", "b.m4a"]):
+            with self.assertRaises(ValueError):
+                webapi.run_join_music(self.root, names)
+
     def test_split_four(self) -> None:
         r = webapi.run_split(self.root, "a.mp4", [0.25, 0.5, 0.75])
         self.assertEqual(len(r["out"]), 4)

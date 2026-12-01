@@ -72,6 +72,14 @@ def split_clip(src: Path, out: Path, start: float, length: float) -> str:
                        "-c:a", "aac", "-b:a", "192k"], out, "mp4")
 
 
+def join_audio(srcs: list[Path], out: Path) -> str:
+    ins = [x for s in srcs for x in ("-i", str(s))]
+    pre = "".join(f"[{i}:a:0]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a{i}];" for i in range(len(srcs)))
+    cat = "".join(f"[a{i}]" for i in range(len(srcs))) + f"concat=n={len(srcs)}:v=0:a=1[a]"
+    return run_ffmpeg([*ins, "-filter_complex", pre + cat, "-map", "[a]", "-vn", "-c:a", "aac", "-b:a", "192k"],
+                      out, "mp4", timeout=3600)
+
+
 def split_audio(src: Path, out: Path, start: float, length: float) -> str:
     return run_ffmpeg(["-ss", f"{start:.3f}", "-i", str(src), "-t", f"{length:.3f}", "-map", "0:a:0", "-vn", "-sn", "-dn",
                        "-c:a", "aac", "-b:a", "192k"], out, "mp4")

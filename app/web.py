@@ -142,6 +142,17 @@ async def split_music_tool(request: Request) -> Response:
     return await _call(webapi.run_split_music, ROOT, body["name"], [float(x) for x in pts])
 
 
+async def join_music_tool(request: Request) -> Response:
+    try:
+        body = await request.json()
+    except ValueError:
+        return _err(400, "JSON invalide")
+    names = body.get("names") if isinstance(body, dict) else None
+    if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+        return _err(400, "names attendu")
+    return await _call(webapi.run_join_music, ROOT, names)
+
+
 async def stack(request: Request) -> Response:
     try:
         body = await request.json()
@@ -285,6 +296,7 @@ app = Starlette(routes=[
     Route("/api/split", split_tool, methods=["POST"]),
     Route("/api/splitmusic", split_music_tool, methods=["POST"]),
     Route("/api/musicfile/{name}", music_file),
+    Route("/api/joinmusic", join_music_tool, methods=["POST"]),
     Route("/api/videos", videos),
     Route("/api/cut", cut, methods=["POST"]),
     Route("/api/export", export, methods=["POST"]),
