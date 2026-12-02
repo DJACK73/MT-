@@ -115,8 +115,9 @@ details.box>summary{cursor:pointer;font-size:1.15em;font-weight:700}details.box[
 <div class="strip" id="strip" role="group" aria-label="Frise des scènes"></div>
 <div class="row" style="margin:18px 0 8px"><button class="btn main" id="all">Tout cocher</button><button class="btn" id="none">Tout décocher</button><button class="btn" id="rev">Renverser l’ordre</button><button class="btn" id="inv">Inverser</button><button class="btn" id="mall">Miroir : toutes</button><button class="btn" id="mnone">Miroir : aucune</button><span id="mircnt" class="sub" style="margin:0"></span><label>Numéros<input id="nums" placeholder="5,2,3" style="width:110px"></label><button class="btn" id="numok">OK</button></div>
 <div class="row" style="margin:0 0 22px"><button class="btn main" id="apply" disabled>Appliquer la sélection</button><button class="btn" id="appr" disabled>Approuver</button></div>
+<div class="row" style="margin:0 0 12px;align-items:center"><label>Aller à la scène<input type="number" id="gon" min="1" placeholder="237" style="width:90px"></label><button class="btn" id="gpp" type="button">◀ Précédent</button><select id="gop" aria-label="Page"></select><button class="btn" id="gpn" type="button">Suivant ▶</button><label>Par page<select id="gos"><option>25</option><option selected>50</option><option>100</option><option>200</option></select></label><input type="range" id="gor" min="1" max="1" value="1" style="flex:1;min-width:140px" aria-label="Page"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="only"> Montage seulement</label></div><p class="sub" id="selord" style="margin:0 0 12px"></p><p class="sub" id="gpl" style="margin:0 0 12px"></p>
 <p class="msg" id="selmsg"></p>
-<div class="grid" id="grid"></div></section>
+<div class="grid" id="grid"></div><div class="row" style="margin:12px 0 0;align-items:center"><button class="btn" id="gpp2" type="button">◀ Précédent</button><span class="sub" id="gpl2" style="margin:0"></span><button class="btn" id="gpn2" type="button">Suivant ▶</button></div></section>
 
 <section id="export"><h1>Exporte ton montage</h1><p class="sub" id="recap"></p>
 <div class="box"><h2>Réglages</h2>
@@ -357,6 +358,42 @@ $("blg").onclick=async()=>{const k=$("blg"),n=$("blv").value,s=Number($("bls").v
   const p=$("blp");p.src=outUrl(r.out);p.hidden=false;loadOutputs()}
  catch(x){$("blmsg").textContent=x.message}finally{k.disabled=false;$("blx").hidden=true}};
 $("blx").onclick=async()=>{try{await api("/api/cancel",{method:"POST"})}catch(e){$("blmsg").textContent=e.message}};
+const cardOf=n=>{const sc=P.scenes,g=$("grid").children,i=sc.findIndex(s=>s.n===n);return i>=0&&g.length===sc.length&&g[i].textContent.includes("Scène "+n)?g[i]:null};
+let pg=0,ps=50,vk="";
+const visIdx=()=>{const sc=P.scenes,o=new Set(order),only=$("only").checked,r=[];for(let i=0;i<sc.length;i++)if(!only||o.has(sc[i].n))r.push(i);return r};
+const viewApply=()=>{try{
+ const sc=P.scenes,g=$("grid").children,vis=visIdx(),np=Math.max(1,Math.ceil(vis.length/ps));
+ pg=Math.min(Math.max(pg,0),np-1);
+ const a=pg*ps,e=Math.min(vis.length,a+ps),show=new Set(vis.slice(a,e));
+ if(g.length===sc.length)for(let i=0;i<g.length;i++)g[i].style.display=show.has(i)?"":"none";
+ const lab=p=>vis.length?sc[vis[p*ps]].n+"–"+sc[vis[Math.min(vis.length,(p+1)*ps)-1]].n:"–";
+ const k=vis.length+"|"+ps+"|"+$("only").checked+"|"+(vis.length?sc[vis[0]].n+"-"+sc[vis[vis.length-1]].n:"");
+ if(k!==vk){vk=k;let h="";for(let p=0;p<np;p++)h+=`<option value="${p}">${lab(p)}</option>`;$("gop").innerHTML=h}
+ $("gop").value=String(pg);$("gor").max=np;$("gor").value=pg+1;$("gon").max=sc.length;
+ const txt=vis.length?"Page "+(pg+1)+"/"+np+" · scènes "+lab(pg)+" · "+(e-a)+" affichées sur "+vis.length:"Aucune scène";
+ $("gpl").textContent=txt;$("gpl2").textContent=txt;
+ for(const x of ["gpp","gpp2"])$(x).disabled=pg<=0;
+ for(const x of ["gpn","gpn2"])$(x).disabled=pg>=np-1;
+ for(const bt of $("strip").children){if(bt.classList.contains("on")&&bt.getBoundingClientRect().width<14)bt.textContent=""}
+ const t=order.slice(0,40).join(" → ")+(order.length>40?" … (+"+(order.length-40)+")":"");
+ $("selord").textContent=order.length?"Ordre du montage : "+t:"";
+}catch(e){}};
+const setPg=p=>{pg=p;viewApply();if(typeof loadThumbs==="function")loadThumbs()};
+const goTo=n=>{const c=cardOf(n);if(!c)return;
+ const i=P.scenes.findIndex(s=>s.n===n);let r=visIdx().indexOf(i);
+ if(r<0){$("only").checked=false;r=visIdx().indexOf(i)}
+ setPg(Math.floor(r/ps));
+ c.style.outline="3px solid var(--accent,#8b8cff)";setTimeout(()=>{c.style.outline=""},1600)};
+let vr=0;const vq=()=>{if(vr)return;vr=requestAnimationFrame(()=>{vr=0;viewApply()})};
+new MutationObserver(vq).observe($("grid"),{childList:true});new MutationObserver(vq).observe($("strip"),{childList:true});
+$("only").onchange=()=>setPg(0);
+$("gon").onchange=()=>{const n=+$("gon").value;if(n>0)goTo(n)};
+$("gos").onchange=()=>{ps=+$("gos").value||50;setPg(0)};
+$("gop").onchange=()=>setPg(+$("gop").value);
+$("gor").oninput=()=>setPg(+$("gor").value-1);
+for(const x of ["gpp","gpp2"])$(x).onclick=()=>setPg(pg-1);
+for(const x of ["gpn","gpn2"])$(x).onclick=()=>setPg(pg+1);
+
 async function loadMusicCut(){
  let l=[];try{l=await api("/api/music")}catch(e){}
  const cur=$("mcv").value;const mo=l.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");
