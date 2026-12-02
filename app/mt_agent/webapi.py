@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import threading
 from . import avtools
+from . import loopmusic
 from .export import Look, export_clips, export_plan
 from .clean import plan_clean, run_clean, size_of
 from .preview import preview_clip
@@ -213,6 +214,37 @@ def run_join_music(root: Path, names: list) -> dict:
     with cancellable():
         avtools.join_audio(srcs, out)
     return {"out": f"audio/{out.name}", "tool": "join"}
+
+
+def run_loop_music(root: Path, name: str, seconds) -> dict:
+    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or not 10 <= seconds <= 900:
+        raise ValueError("durée attendue : 10 à 900 secondes")
+    src = music_path(root, name)
+    tag = hashlib.sha1(f"{src.name}:{src.stat().st_size}:{int(seconds)}".encode()).hexdigest()[:6]
+    out = ensure_outside_inbox(root / "output" / "audio" / f"boucle_{tag}.m4a", root)
+    if out.exists():
+        raise ValueError(f"déjà créée : audio/{out.name}")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with cancellable():
+        info = loopmusic.make_loop(src, out, float(seconds))
+    return {"out": f"audio/{out.name}", "tool": "loop", **info}
+
+
+def output_path(root: Path, rel: str) -> Path:
+    base = (root / "output").resolve()
+    p = (base / rel).resolve()
+    if p == base or not p.is_relative_to(base) or p.suffix.lower() not in (_AUDIO_EXT | _VIDEO_EXT) or not p.is_file():
+        raise ValueError(f"fichier invalide: {rel}")
+    return p
+
+
+def list_outputs(root: Path) -> list:
+    base = root / "output"
+    if not base.is_dir():
+        return []
+    fs = [p for p in base.rglob("*") if p.is_file() and p.suffix.lower() in (_AUDIO_EXT | _VIDEO_EXT)]
+    fs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    return [str(p.relative_to(base)) for p in fs[:300]]
 
 
 _XJOB: dict = {}

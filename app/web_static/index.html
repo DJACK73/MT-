@@ -96,11 +96,13 @@ details.box>summary{cursor:pointer;font-size:1.15em;font-weight:700}details.box[
 <button class="btn main" id="cut">Découper la sélection</button><button class="btn" id="cutx" hidden>Annuler</button><p class="msg" id="cutmsg"></p></section>
 
 <section id="outils"><h1>Outils</h1><p class="sub">Vidéos de inbox/. Les fichiers créés vont dans output/, sans jamais écraser.</p>
-<div class="box" id="tl"></div>
+<details class="box"><summary>Extraire ou retirer le son</summary><div id="tl"></div></details>
 <details class="box"><summary>Couper en plusieurs parties</summary><div class="row"><label>Vidéo<select id="spv"></select></label></div><video id="spp" controls playsinline preload="metadata" style="width:100%;max-height:50vh;margin-top:12px;background:#000"></video><div id="spb" style="position:relative;height:18px;margin-top:10px;background:var(--line);border-radius:6px"></div><div class="row" style="margin-top:12px"><button class="btn" id="spm">Repère ici</button><button class="btn" id="spc">Effacer</button><span class="sub" id="spt"></span></div><p class="sub" id="spk" style="margin-top:8px"></p><div class="row" style="margin-top:12px"><button class="btn main" id="spg" disabled>Couper</button><button class="btn" id="spx" hidden>Annuler</button></div><p class="msg" id="spmsg"></p></details>
 <details class="box"><summary>Coller 2 à 4 vidéos</summary><div class="row"><label>Vidéo A<select id="sa"></select></label><label>Vidéo B<select id="sb"></select></label><label>Vidéo C<select id="sc"></select></label><label>Vidéo D<select id="sd"></select></label><label>Disposition<select id="sm"><option value="cote">Côte à côte</option><option value="dessus">L’une au-dessus de l’autre</option><option value="bout">Bout à bout</option><option value="incrust">Incrustation</option><option value="grille">Grille 2×2 (3-4 vidéos)</option></select></label><label>Cadrage<select id="sf"><option value="ajuster">Ajuster (barres noires)</option><option value="remplir">Remplir (recadrer)</option></select></label></div><div class="row" style="margin-top:14px"><button class="btn main" id="stk">Coller</button></div></details>
 <details class="box"><summary>Couper une musique</summary><div class="row"><label>Musique<select id="mcv"></select></label></div><audio id="mcp" controls preload="metadata" style="width:100%;margin-top:12px"></audio><div id="mcb" style="position:relative;height:18px;margin-top:10px;background:var(--line);border-radius:6px"></div><div class="row" style="margin-top:12px"><button class="btn" id="mcm">Repère ici</button><button class="btn" id="mcc">Effacer</button><span class="sub" id="mct"></span></div><p class="sub" id="mck" style="margin-top:8px"></p><div class="row" style="margin-top:12px"><button class="btn main" id="mcg" disabled>Couper</button><button class="btn" id="mcx" hidden>Annuler</button></div><p class="msg" id="mcmsg"></p></details>
 <details class="box"><summary>Coller des musiques</summary><div class="row"><label>Musique A<select id="mja"></select></label><label>Musique B<select id="mjb"></select></label><label>Musique C<select id="mjc"></select></label><label>Musique D<select id="mjd"></select></label></div><p class="sub" style="margin-top:8px">Bout à bout, dans l’ordre A, B, C, D.</p><div class="row" style="margin-top:12px"><button class="btn main" id="mjg">Coller</button><button class="btn" id="mjx" hidden>Annuler</button></div><p class="msg" id="mjmsg"></p></details>
+<details class="box"><summary>Boucle de musique</summary><div class="row"><label>Musique<select id="blv"></select></label><label>Durée voulue (s)<input type="number" id="bls" min="10" max="900" step="1" value="120"></label></div><p class="sub" style="margin-top:8px">Répète la musique jusqu’à la durée voulue. La jonction est posée là où la musique se ressemble, le rythme reste en place.</p><div class="row" style="margin-top:12px"><button class="btn main" id="blg">Créer la boucle</button><button class="btn" id="blx" hidden>Annuler</button></div><p class="msg" id="blmsg"></p><audio id="blp" controls hidden style="width:100%;margin-top:8px"></audio></details>
+<details class="box"><summary>Sorties (output)</summary><div class="row"><label>Fichier<select id="ofs"></select></label><button class="btn" id="ofr">Actualiser</button><a class="btn" id="ofd" hidden>Télécharger</a></div><audio id="ofa" controls hidden style="width:100%;margin-top:8px"></audio><video id="ofv" controls hidden style="width:100%;max-height:360px;margin-top:8px"></video><p class="msg" id="ofmsg"></p></details>
 <p class="msg" id="tmsg"></p></section>
 
 <section id="composer"><h1>Compose (facultatif)</h1><p class="sub">Seules les vidéos coupées à l’étape précédente apparaissent ici.</p>
@@ -343,10 +345,22 @@ $("mjg").onclick=async()=>{const k=$("mjg"),n=[$("mja").value,$("mjb").value,$("
  try{const r=await api("/api/joinmusic",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({names:n})});$("mjmsg").textContent="Créé : output/"+r.out}
  catch(x){$("mjmsg").textContent=x.message}finally{k.disabled=false;$("mjx").hidden=true}};
 $("mjx").onclick=async()=>{try{await api("/api/cancel",{method:"POST"})}catch(e){$("mjmsg").textContent=e.message}};
+const outUrl=n=>"/api/outfile/"+n.split("/").map(encodeURIComponent).join("/");
+const ofShow=()=>{const n=$("ofs").value,a=$("ofa"),v=$("ofv"),d=$("ofd");a.pause();v.pause();a.hidden=true;v.hidden=true;d.hidden=true;if(!n)return;const p=/\.(m4a|mp3|wav|ogg|flac|aac)$/i.test(n)?a:v;p.src=outUrl(n);p.hidden=false;d.href=outUrl(n);d.download=n.split("/").pop();d.hidden=false};
+async function loadOutputs(){let l=[];try{l=await api("/api/outputs")}catch(e){$("ofmsg").textContent=e.message}const c=$("ofs").value;$("ofs").innerHTML=l.length?l.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join(""):'<option value="">(output/ vide)</option>';if(l.includes(c))$("ofs").value=c;ofShow()}
+$("ofs").onchange=ofShow;$("ofr").onclick=loadOutputs;
+$("blg").onclick=async()=>{const k=$("blg"),n=$("blv").value,s=Number($("bls").value);
+ if(!n){$("blmsg").textContent="Aucune musique dans inbox/musique/";return}
+ k.disabled=true;$("blx").hidden=false;$("blp").hidden=true;$("blmsg").textContent="Boucle en cours…";
+ try{const r=await api("/api/loopmusic",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:n,seconds:s})});
+  $("blmsg").textContent="Créé : output/"+r.out+" (boucle de "+r.loop_start+" s à "+r.loop_end+" s, rythme "+r.similarity+", timbre "+r.timbre+")";
+  const p=$("blp");p.src=outUrl(r.out);p.hidden=false;loadOutputs()}
+ catch(x){$("blmsg").textContent=x.message}finally{k.disabled=false;$("blx").hidden=true}};
+$("blx").onclick=async()=>{try{await api("/api/cancel",{method:"POST"})}catch(e){$("blmsg").textContent=e.message}};
 async function loadMusicCut(){
  let l=[];try{l=await api("/api/music")}catch(e){}
  const cur=$("mcv").value;const mo=l.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");
- $("mja").innerHTML=mo;$("mjb").innerHTML=mo;$("mjc").innerHTML='<option value="">—</option>'+mo;$("mjd").innerHTML=$("mjc").innerHTML;if(l.length>1)$("mjb").value=l[1];
+ $("blv").innerHTML=mo;loadOutputs();$("mja").innerHTML=mo;$("mjb").innerHTML=mo;$("mjc").innerHTML='<option value="">—</option>'+mo;$("mjd").innerHTML=$("mjc").innerHTML;if(l.length>1)$("mjb").value=l[1];
  $("mcv").innerHTML=l.length?l.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join(""):"<option value=\"\">(inbox/musique/ vide)</option>";
  if(l.includes(cur))$("mcv").value=cur;
  if(mcInit){if($("mcv").value!==cur)mcload();return}

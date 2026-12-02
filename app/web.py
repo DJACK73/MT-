@@ -153,6 +153,28 @@ async def join_music_tool(request: Request) -> Response:
     return await _call(webapi.run_join_music, ROOT, names)
 
 
+async def loop_music_tool(request: Request) -> Response:
+    try:
+        body = await request.json()
+    except ValueError:
+        return _err(400, "JSON invalide")
+    if not isinstance(body, dict) or not isinstance(body.get("name"), str):
+        return _err(400, "name attendu")
+    return await _call(webapi.run_loop_music, ROOT, body["name"], body.get("seconds"))
+
+
+async def outputs(request: Request) -> Response:
+    return await _call(webapi.list_outputs, ROOT)
+
+
+async def out_file(request: Request) -> Response:
+    try:
+        p = webapi.output_path(ROOT, request.path_params["path"])
+    except ValueError as e:
+        return _err(400, str(e))
+    return FileResponse(p)
+
+
 async def stack(request: Request) -> Response:
     try:
         body = await request.json()
@@ -297,6 +319,9 @@ app = Starlette(routes=[
     Route("/api/splitmusic", split_music_tool, methods=["POST"]),
     Route("/api/musicfile/{name}", music_file),
     Route("/api/joinmusic", join_music_tool, methods=["POST"]),
+    Route("/api/loopmusic", loop_music_tool, methods=["POST"]),
+    Route("/api/outputs", outputs),
+    Route("/api/outfile/{path:path}", out_file),
     Route("/api/videos", videos),
     Route("/api/cut", cut, methods=["POST"]),
     Route("/api/export", export, methods=["POST"]),

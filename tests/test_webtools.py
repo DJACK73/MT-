@@ -206,3 +206,55 @@ class WebTools(unittest.TestCase):
                                 "stream=width", "-of", "csv=p=0", str(out)],
                                capture_output=True, text=True).stdout.strip()
             self.assertEqual(w, "48")
+
+
+import unittest
+from mt_agent import webapi
+
+
+class TestLoopAndOutputs(unittest.TestCase):
+    def test_find_loop_beat_aligned(self):
+        import numpy as np
+        from mt_agent import loopmusic as L
+        sr, T = L.ASR, 40
+        t = np.arange(T * sr) / sr
+        y = np.zeros_like(t)
+        for k in np.arange(0, T, 0.5):
+            i, n = int(k * sr), int(0.1 * sr)
+            tt = np.arange(n) / sr
+            y[i:i + n] += np.sin(2 * np.pi * (60 + 120 * np.exp(-tt * 30)) * tt) * np.exp(-tt * 25)
+        for k in range(int(T / 0.5)):
+            i, n = int(k * 0.5 * sr), int(0.45 * sr)
+            tt = np.arange(n) / sr
+            y[i:i + n] += 0.3 * np.sin(2 * np.pi * [220, 262, 330, 294, 247, 311, 392, 349][k % 8] * tt) * np.exp(-tt * 3)
+        a, b, sim, tim = L.find_loop(y.astype(np.float32))
+        beats = (b - a) * L.HOP / sr / 0.5
+        self.assertLess(abs(beats - round(beats)), 0.1)
+        self.assertGreater(sim, L.MINRHY)
+
+    def test_loop_validations(self):
+        import tempfile
+        from pathlib import Path
+        for bad in (None, True, 5, 901, "60"):
+            with self.assertRaises(ValueError):
+                webapi.run_loop_music(Path("."), "x.m4a", bad)
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(ValueError):
+                webapi.run_loop_music(Path(d), "../x.m4a", 60)
+            with self.assertRaises(ValueError):
+                webapi.run_loop_music(Path(d), "absente.m4a", 60)
+
+    def test_output_path(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            self.assertEqual(webapi.list_outputs(root), [])
+            (root / "output" / "audio").mkdir(parents=True)
+            (root / "output" / "audio" / "a.m4a").write_bytes(b"x")
+            (root / "output" / "audio" / "b.txt").write_bytes(b"x")
+            self.assertEqual(webapi.list_outputs(root), ["audio/a.m4a"])
+            self.assertEqual(webapi.output_path(root, "audio/a.m4a").name, "a.m4a")
+            for bad in ("../a.m4a", "audio/b.txt", "audio", "", "absent.m4a"):
+                with self.assertRaises(ValueError):
+                    webapi.output_path(root, bad)
